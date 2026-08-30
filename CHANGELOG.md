@@ -18,10 +18,6 @@
 - **Total elapsed time:** Łączny czas całego łańcucha auth od startu do finishu
 - **Timestamp w każdej linii:** `YYYY-MM-DD HH:MM:SS` — dokładnie wiadomo kiedy co się stało
 
-### 🔧 Znaleziona przyczyna
-
-Problem z logowaniem przez ISP — timeout na `api.minecraftservices.com` (inne endpointy Microsoft/Xbox działają poprawnie). Diagnostyka sieciowa potwierdzona logami z pliku.
-
 ---
 
 ## v0.1.7 (2026-07-13)
