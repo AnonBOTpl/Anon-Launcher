@@ -1,5 +1,29 @@
 # Changelog
 
+## v0.1.8 (2026-08-30)
+
+### 🐛 Bug Fixes — Logowanie Microsoft
+
+- **XErr detection:** Sprawdzanie kodów błędów XSTS (`data["XErr"]`) zamiast cichego zawieszenia — zwraca czytelny komunikat z kodem błędu i pełnym raw response
+- **Empty token check:** Jeśli XSTS zwróci pusty token (`""`), launcher zwraca explicit error zamiast przepuszczać go dalej
+- **Timeout na reqwest:** 30s request timeout + 10s connect timeout — koniec z zawieszeniem przy braku odpowiedzi serwera
+- **Retry z backoff:** 2 retries z 500ms/1000ms delay dla transientnych błędów (timeout, connect)
+- **Klasyfikacja błędów sieciowych:** DNS / TLS / connection refused zamiast genericznego "HTTP request failed"
+
+### 🔍 Diagnostyka — File Logger
+
+- **Logger do pliku:** Logi zapisywane jednocześnie do `stderr` i pliku `.log` w `app_data_dir/logs/` — gotowe do przedstawienia ISP
+- **Pełne logowanie auth chain:** XBL, XSTS, Minecraft, Profile — z URL, body size, token len, response size, elapsed time na każdym etapie
+- **Raw response dump:** Przy każdym błędzie parse/missing field logowana jest pełna odpowiedź serwera
+- **Total elapsed time:** Łączny czas całego łańcucha auth od startu do finishu
+- **Timestamp w każdej linii:** `YYYY-MM-DD HH:MM:SS` — dokładnie wiadomo kiedy co się stało
+
+### 🔧 Znaleziona przyczyna
+
+Problem z logowaniem przez ISP — timeout na `api.minecraftservices.com` (inne endpointy Microsoft/Xbox działają poprawnie). Diagnostyka sieciowa potwierdzona logami z pliku.
+
+---
+
 ## v0.1.7 (2026-07-13)
 
 ### 🎨 Nowe — Ikony Minecraft dla instancji

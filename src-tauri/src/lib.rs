@@ -1,5 +1,6 @@
 mod account_manager;
 mod auth;
+mod logger;
 mod content_installer;
 mod crash_handler;
 mod game_data;
@@ -1028,6 +1029,11 @@ pub fn run() {
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
+            // Initialize file logger early — all auth/log diagnostics go to logs/anon_*.log
+            if let Ok(data_dir) = app.path().app_local_data_dir() {
+                logger::init(data_dir);
+            }
+
             let salt_path = app
                 .path()
                 .app_local_data_dir()

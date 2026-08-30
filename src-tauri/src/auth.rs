@@ -1,5 +1,12 @@
 use serde::{Deserialize, Serialize};
 
+// ─── Logging macro — writes to stderr + log file ─────────────────
+macro_rules! auth_log {
+    ($($arg:tt)*) => {
+        crate::logger::log(&format!($($arg)*));
+    };
+}
+
 // ─── Types ─────────────────────────────────────────────────────────
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -70,68 +77,160 @@ const MINECRAFT_PROFILE_URL: &str =
 fn new_client() -> reqwest::blocking::Client {
     reqwest::blocking::Client::builder()
         .user_agent("AnonLauncher/0.1.0")
+        .timeout(std::time::Duration::from_secs(30))
+        .connect_timeout(std::time::Duration::from_secs(10))
         .build()
         .expect("Failed to create HTTP client")
 }
 
-fn post_form(url: &str, body: &str) -> Result<String, String> {
-    let resp = new_client()
-        .post(url)
-        .header("Content-Type", "application/x-www-form-urlencoded")
-        .body(body.to_string())
-        .send()
-        .map_err(|e| format!("HTTP request failed: {}", e))?;
+/// Check if a reqwest error is transient (worth retrying).
+fn is_transient_error(err: &reqwest::Error) -> bool {
+    err.is_timeout() || err.is_connect()
+}
 
-    let status = resp.status();
-    let text = resp
-        .text()
-        .map_err(|e| format!("Failed to read response: {}", e))?;
-
-    if status.as_u16() != 200 {
-        return Err(format!("HTTP error ({}): {}", status, text));
+/// Classify a reqwest error into a human-readable category.
+fn classify_reqwest_error(err: &reqwest::Error) -> String {
+    if err.is_timeout() {
+        "Connection timed out (30s)".to_string()
+    } else if err.is_connect() {
+        if err.to_string().contains("dns") {
+            "DNS resolution failed".to_string()
+        } else if err.to_string().contains("tls") || err.to_string().contains("certificate") {
+            "TLS/SSL handshake failed".to_string()
+        } else {
+            "Connection refused / unreachable".to_string()
+        }
+    } else if err.is_request() {
+        "Request body too large or invalid".to_string()
+    } else {
+        format!("Network error: {}", err)
     }
+}
 
-    Ok(text)
+fn post_form(url: &str, body: &str) -> Result<String, String> {
+    let start = std::time::Instant::now();
+    let max_retries = 2;
+
+    for attempt in 0..=max_retries {
+        if attempt > 0 {
+            let delay = std::time::Duration::from_millis(500 * attempt as u64);
+            auth_log!("[HTTP] Retry {}/{} for {} after {:?}", attempt, max_retries, url, delay);
+            std::thread::sleep(delay);
+        }
+
+        let resp = new_client()
+            .post(url)
+            .header("Content-Type", "application/x-www-form-urlencoded")
+            .body(body.to_string())
+            .send();
+
+        match resp {
+            Ok(resp) => {
+                let status = resp.status();
+                let text = resp.text().unwrap_or_default();
+                let elapsed = start.elapsed().as_millis();
+                auth_log!("[HTTP] POST form {} -> {} ({} bytes, {}ms)", url, status, text.len(), elapsed);
+                if status.as_u16() != 200 {
+                    return Err(format!("HTTP {} from {}: {}", status, url, text));
+                }
+                return Ok(text);
+            }
+            Err(e) => {
+                let elapsed = start.elapsed().as_millis();
+                let category = classify_reqwest_error(&e);
+                auth_log!("[HTTP] POST form {} FAILED ({}ms, attempt {}/{}): {} | {}", url, elapsed, attempt + 1, max_retries + 1, category, e);
+                if is_transient_error(&e) && attempt < max_retries {
+                    continue;
+                }
+                return Err(format!("HTTP request to {} failed: {}", url, category));
+            }
+        }
+    }
+    unreachable!()
 }
 
 fn post_json(url: &str, json: &serde_json::Value) -> Result<String, String> {
-    let resp = new_client()
-        .post(url)
-        .header("Content-Type", "application/json")
-        .header("Accept", "application/json")
-        .json(json)
-        .send()
-        .map_err(|e| format!("HTTP request failed: {}", e))?;
+    let start = std::time::Instant::now();
+    let max_retries = 2;
 
-    let status = resp.status();
-    let text = resp
-        .text()
-        .map_err(|e| format!("Failed to read response: {}", e))?;
+    for attempt in 0..=max_retries {
+        if attempt > 0 {
+            let delay = std::time::Duration::from_millis(500 * attempt as u64);
+            auth_log!("[HTTP] Retry {}/{} for {} after {:?}", attempt, max_retries, url, delay);
+            std::thread::sleep(delay);
+        }
 
-    if status.as_u16() != 200 {
-        return Err(format!("HTTP error ({}): {}", status, text));
+        let resp = new_client()
+            .post(url)
+            .header("Content-Type", "application/json")
+            .header("Accept", "application/json")
+            .json(json)
+            .send();
+
+        match resp {
+            Ok(resp) => {
+                let status = resp.status();
+                let text = resp.text().unwrap_or_default();
+                let elapsed = start.elapsed().as_millis();
+                auth_log!("[HTTP] POST json {} -> {} ({} bytes, {}ms)", url, status, text.len(), elapsed);
+                if status.as_u16() != 200 {
+                    return Err(format!("HTTP {} from {}: {}", status, url, text));
+                }
+                return Ok(text);
+            }
+            Err(e) => {
+                let elapsed = start.elapsed().as_millis();
+                let category = classify_reqwest_error(&e);
+                auth_log!("[HTTP] POST json {} FAILED ({}ms, attempt {}/{}): {} | {}", url, elapsed, attempt + 1, max_retries + 1, category, e);
+                if is_transient_error(&e) && attempt < max_retries {
+                    continue;
+                }
+                return Err(format!("HTTP request to {} failed: {}", url, category));
+            }
+        }
     }
-
-    Ok(text)
+    unreachable!()
 }
 
 fn get_with_auth(url: &str, token: &str) -> Result<String, String> {
-    let resp = new_client()
-        .get(url)
-        .header("Authorization", format!("Bearer {}", token))
-        .send()
-        .map_err(|e| format!("HTTP request failed: {}", e))?;
+    let start = std::time::Instant::now();
+    let max_retries = 2;
 
-    let status = resp.status();
-    let text = resp
-        .text()
-        .map_err(|e| format!("Failed to read response: {}", e))?;
+    for attempt in 0..=max_retries {
+        if attempt > 0 {
+            let delay = std::time::Duration::from_millis(500 * attempt as u64);
+            auth_log!("[HTTP] Retry {}/{} for {} after {:?}", attempt, max_retries, url, delay);
+            std::thread::sleep(delay);
+        }
 
-    if status.as_u16() != 200 {
-        return Err(format!("HTTP error ({}): {}", status, text));
+        let resp = new_client()
+            .get(url)
+            .header("Authorization", format!("Bearer {}", token))
+            .send();
+
+        match resp {
+            Ok(resp) => {
+                let status = resp.status();
+                let text = resp.text().unwrap_or_default();
+                let elapsed = start.elapsed().as_millis();
+                auth_log!("[HTTP] GET {} -> {} ({} bytes, {}ms)", url, status, text.len(), elapsed);
+                if status.as_u16() != 200 {
+                    return Err(format!("HTTP {} from {}: {}", status, url, text));
+                }
+                return Ok(text);
+            }
+            Err(e) => {
+                let elapsed = start.elapsed().as_millis();
+                let category = classify_reqwest_error(&e);
+                auth_log!("[HTTP] GET {} FAILED ({}ms, attempt {}/{}): {} | {}", url, elapsed, attempt + 1, max_retries + 1, category, e);
+                if is_transient_error(&e) && attempt < max_retries {
+                    continue;
+                }
+                return Err(format!("HTTP request to {} failed: {}", url, category));
+            }
+        }
     }
-
-    Ok(text)
+    unreachable!()
 }
 
 // ─── PKCE Helpers ─────────────────────────────────────────────────
@@ -461,6 +560,7 @@ pub struct RefreshTokenResult {
 /// Po odświeżeniu MS tokena przechodzi przez pełny Minecraft auth chain
 /// (XBL → XSTS → Minecraft token) — zwraca Minecraft access token, nie MS OAuth token.
 pub fn refresh_minecraft_token(refresh_token: &str) -> Result<RefreshTokenResult, String> {
+    auth_log!("[Auth] refresh_minecraft_token: refreshing MS token");
     // Step 1: Odśwież Microsoft OAuth token
     let body = format!(
         "client_id={}&grant_type=refresh_token&refresh_token={}",
@@ -474,11 +574,17 @@ pub fn refresh_minecraft_token(refresh_token: &str) -> Result<RefreshTokenResult
 
     let ms_access_token = data["access_token"]
         .as_str()
-        .ok_or("Missing access_token in refresh response")?
+        .ok_or_else(|| {
+            auth_log!("[Auth] Refresh: no access_token. raw={}", text);
+            "Missing access_token in refresh response"
+        })?
         .to_string();
     let new_refresh_token = data["refresh_token"]
         .as_str()
-        .ok_or("Missing refresh_token in refresh response")?
+        .ok_or_else(|| {
+            auth_log!("[Auth] Refresh: no refresh_token. raw={}", text);
+            "Missing refresh_token in refresh response"
+        })?
         .to_string();
 
     // Step 2: Pełny Minecraft auth chain z nowym MS tokenem
@@ -495,10 +601,13 @@ pub fn refresh_minecraft_token(refresh_token: &str) -> Result<RefreshTokenResult
 // ─── Steps 3-6: Complete Minecraft Auth Chain ──────────────────────
 
 pub fn complete_minecraft_auth(ms_access_token: &str) -> Result<MinecraftSession, String> {
+    let chain_start = std::time::Instant::now();
+    auth_log!("[Auth] Starting complete_minecraft_auth (MS token len={})", ms_access_token.len());
     let xbl_token = authenticate_xbl(ms_access_token)?;
     let (xsts_token, user_hash, xuid) = authenticate_xsts(&xbl_token)?;
     let mc_access_token = authenticate_minecraft(&xsts_token, &user_hash)?;
     let (username, uuid) = get_minecraft_profile(&mc_access_token)?;
+    auth_log!("[Auth] complete_minecraft_auth SUCCESS: user={} (total {}ms)", username, chain_start.elapsed().as_millis());
 
     let expires_at = (chrono_now_unix() + 86400).to_string();
 
@@ -522,16 +631,24 @@ fn authenticate_xbl(ms_token: &str) -> Result<String, String> {
         "RelyingParty": "http://auth.xboxlive.com",
         "TokenType": "JWT"
     });
+    let body_str = body.to_string();
+    auth_log!("[Auth] XBL: POST {} (body {} bytes, token len={})", XBL_AUTH_URL, body_str.len(), ms_token.len());
 
     let text = post_json(XBL_AUTH_URL, &body)?;
 
     let data: serde_json::Value = serde_json::from_str(&text)
-        .map_err(|e| format!("Failed to parse XBL response: {}", e))?;
+        .map_err(|e| {
+            auth_log!("[Auth] XBL parse error: {} | raw={}", e, text);
+            format!("Failed to parse XBL response: {}", e)
+        })?;
 
     data["Token"]
         .as_str()
         .map(|s| s.to_string())
-        .ok_or_else(|| "Missing XBL token".to_string())
+        .ok_or_else(|| {
+            auth_log!("[Auth] XBL: no Token field in response: {}", text);
+            "Missing XBL token".to_string()
+        })
 }
 
 fn authenticate_xsts(xbl_token: &str) -> Result<(String, String, String), String> {
@@ -543,21 +660,52 @@ fn authenticate_xsts(xbl_token: &str) -> Result<(String, String, String), String
         "RelyingParty": "rp://api.minecraftservices.com/",
         "TokenType": "JWT"
     });
+    let body_str = body.to_string();
+    auth_log!("[Auth] XSTS: POST {} (body {} bytes, xbl_token len={})", XSTS_AUTH_URL, body_str.len(), xbl_token.len());
 
     let text = post_json(XSTS_AUTH_URL, &body)?;
 
     let data: serde_json::Value = serde_json::from_str(&text)
-        .map_err(|e| format!("Failed to parse XSTS response: {}", e))?;
+        .map_err(|e| {
+            auth_log!("[Auth] XSTS parse error: {} | raw={}", e, text);
+            format!("Failed to parse XSTS response: {}", e)
+        })?;
+
+    // ─── XErr detection ────────────────────────────────────────────
+    // XSTS returns HTTP 200 even on errors. The XErr field contains
+    // the actual error code. Dump it so we can diagnose real failures.
+    if let Some(xerr) = data.get("XErr").and_then(|v| v.as_u64()) {
+        let xerr_msg = data.get("Message").and_then(|v| v.as_str()).unwrap_or("");
+        auth_log!("[Auth] XSTS XErr={} message={}", xerr, xerr_msg);
+        // Return the actual XErr so the user sees what happened
+        return Err(format!(
+            "XSTS error {}: {} (raw response: {})",
+            xerr, xerr_msg, text
+        ));
+    }
 
     let token = data["Token"]
         .as_str()
         .map(|s| s.to_string())
-        .ok_or_else(|| "Missing XSTS token".to_string())?;
+        .ok_or_else(|| {
+            auth_log!("[Auth] XSTS: no Token field and no XErr. raw={}", text);
+            "Missing XSTS token".to_string()
+        })?;
+
+    if token.is_empty() {
+        auth_log!("[Auth] XSTS: Token is empty string. raw={}", text);
+        return Err(format!("XSTS returned empty token (raw response: {})", text));
+    }
+
+    auth_log!("[Auth] XSTS token obtained (len={})", token.len());
 
     let user_hash = data["DisplayClaims"]["xui"][0]["uhs"]
         .as_str()
         .map(|s| s.to_string())
-        .ok_or_else(|| "Missing user hash (uhs)".to_string())?;
+        .ok_or_else(|| {
+            auth_log!("[Auth] XSTS: no user hash (uhs). raw={}", text);
+            "Missing user hash (uhs)".to_string()
+        })?;
 
     // Extract Xbox User ID (xid) from XSTS response — needs to be passed to Minecraft 1.21+
     let xuid = data["DisplayClaims"]["xui"][0]["xid"]
@@ -565,40 +713,60 @@ fn authenticate_xsts(xbl_token: &str) -> Result<(String, String, String), String
         .unwrap_or("")
         .to_string();
 
+    auth_log!("[Auth] XSTS success: uhs={} xid={}", user_hash, xuid);
     Ok((token, user_hash, xuid))
 }
 
 fn authenticate_minecraft(xsts_token: &str, user_hash: &str) -> Result<String, String> {
+    let identity_token = format!("XBL3.0 x={};{}", user_hash, xsts_token);
     let body = serde_json::json!({
-        "identityToken": format!("XBL3.0 x={};{}", user_hash, xsts_token)
+        "identityToken": &identity_token
     });
+    let body_str = body.to_string();
+    auth_log!("[Auth] Minecraft: POST {} (body {} bytes, identityToken len={})", MINECRAFT_AUTH_URL, body_str.len(), identity_token.len());
 
     let text = post_json(MINECRAFT_AUTH_URL, &body)?;
 
     let data: serde_json::Value = serde_json::from_str(&text)
-        .map_err(|e| format!("Failed to parse Minecraft auth response: {}", e))?;
+        .map_err(|e| {
+            auth_log!("[Auth] Minecraft auth parse error: {} | raw={}", e, text);
+            format!("Failed to parse Minecraft auth response: {}", e)
+        })?;
 
     data["access_token"]
         .as_str()
         .map(|s| s.to_string())
-        .ok_or_else(|| "Missing Minecraft access token".to_string())
+        .ok_or_else(|| {
+            auth_log!("[Auth] Minecraft auth: no access_token. raw={}", text);
+            "Missing Minecraft access token".to_string()
+        })
 }
 
 fn get_minecraft_profile(access_token: &str) -> Result<(String, String), String> {
+    auth_log!("[Auth] Profile: GET {} (token len={})", MINECRAFT_PROFILE_URL, access_token.len());
     let text = get_with_auth(MINECRAFT_PROFILE_URL, access_token)?;
 
     let data: serde_json::Value = serde_json::from_str(&text)
-        .map_err(|e| format!("Failed to parse profile response: {}", e))?;
+        .map_err(|e| {
+            auth_log!("[Auth] Minecraft profile parse error: {} | raw={}", e, text);
+            format!("Failed to parse profile response: {}", e)
+        })?;
 
     let username = data["name"]
         .as_str()
         .map(|s| s.to_string())
-        .ok_or_else(|| "Missing username in profile".to_string())?;
+        .ok_or_else(|| {
+            auth_log!("[Auth] Minecraft profile: no name field. raw={}", text);
+            "Missing username in profile".to_string()
+        })?;
 
     let uuid = data["id"]
         .as_str()
         .map(|s| s.to_string())
-        .ok_or_else(|| "Missing UUID in profile".to_string())?;
+        .ok_or_else(|| {
+            auth_log!("[Auth] Minecraft profile: no id field. raw={}", text);
+            "Missing UUID in profile".to_string()
+        })?;
 
     Ok((username, uuid))
 }
