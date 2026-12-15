@@ -1,109 +1,141 @@
+import { useEffect, useMemo, useState } from "react";
+import { useLocation } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { useState, useEffect } from "react";
+import { Copy, Minus, Square, X } from "lucide-react";
+import { cn } from "@/lib/utils";
+
+function useBreadcrumb(): string | null {
+  const { t } = useTranslation();
+  const location = useLocation();
+  const segments = location.pathname.split("/").filter(Boolean);
+
+  if (segments[0] === "instance" && segments[1]) {
+    return `${t("sidepanel.dashboard")} / ${decodeURIComponent(segments[1])}`;
+  }
+  if (segments[0] === "console" && segments[1]) {
+    return `${t("console.title")} / ${decodeURIComponent(segments[1])}`;
+  }
+  if (segments[0] === "create") return t("sidepanel.create");
+  if (segments[0] === "settings") return t("settings.title");
+  return null;
+}
 
 export function Titlebar() {
-  const win = getCurrentWindow();
+  const { t } = useTranslation();
+  const win = useMemo(() => getCurrentWindow(), []);
   const [isMaximized, setIsMaximized] = useState(false);
+  const breadcrumb = useBreadcrumb();
 
   useEffect(() => {
-    win.isMaximized().then(setIsMaximized);
-    const unlisten = win.onResized(async () => {
-      setIsMaximized(await win.isMaximized());
-    });
+    let unlisten: (() => void) | undefined;
+    let cancelled = false;
+
+    win
+      .isMaximized()
+      .then((v) => {
+        if (!cancelled) setIsMaximized(v);
+      })
+      .catch(() => {});
+
+    win
+      .onResized(async () => {
+        try {
+          setIsMaximized(await win.isMaximized());
+        } catch {
+          // window may be closing
+        }
+      })
+      .then((fn) => {
+        if (cancelled) fn();
+        else unlisten = fn;
+      })
+      .catch(() => {});
+
     return () => {
-      unlisten.then((fn) => fn());
+      cancelled = true;
+      unlisten?.();
     };
-  }, []);
+  }, [win]);
+
+  const toggleMaximize = async () => {
+    try {
+      if (await win.isMaximized()) await win.unmaximize();
+      else await win.maximize();
+    } catch {
+      // ignore — e.g. running outside Tauri
+    }
+  };
+
+  // Manual drag: data-tauri-drag-region alone proved unreliable for the
+  // empty middle of the bar, so dragging is driven explicitly here.
+  const handleDragStart = async (e: React.MouseEvent) => {
+    if (e.button !== 0) return;
+    if ((e.target as HTMLElement).closest("button")) return;
+    try {
+      await win.startDragging();
+    } catch {
+      // ignore — e.g. running outside Tauri
+    }
+  };
+
+  const handleDoubleClick = (e: React.MouseEvent) => {
+    if ((e.target as HTMLElement).closest("button")) return;
+    void toggleMaximize();
+  };
+
+  const btnClass =
+    "flex h-10 w-[46px] items-center justify-center text-muted-foreground transition-colors hover:bg-accent hover:text-foreground";
 
   return (
     <div
-      data-tauri-drag-region
-      className="flex h-9 shrink-0 items-center justify-between
-                 bg-background/80 backdrop-blur-sm border-b border-border/40
-                 px-3 select-none"
+      onMouseDown={handleDragStart}
+      onDoubleClick={handleDoubleClick}
+      className="flex h-10 shrink-0 cursor-default items-stretch justify-between border-b border-border/60 bg-sidebar-background/80 backdrop-blur-sm select-none"
     >
-      {/* Lewa strona — logo / nazwa */}
-      <div
-        data-tauri-drag-region
-        className="flex items-center gap-2 pointer-events-none"
-      >
-        <img src="/icon.png" alt="" className="h-4 w-4 opacity-70" />
-        <span className="text-xs font-medium text-muted-foreground">
-          AnonLauncher
-        </span>
+      {/* Lewa strona — logo / nazwa / breadcrumb */}
+      <div className="pointer-events-none flex min-w-0 items-center gap-2.5 pl-3.5">
+        <img src="/icon.png" alt="" className="h-5 w-5 rounded-[5px]" />
+        <span className="text-[13px] font-semibold tracking-wide">AnonLauncher</span>
+        {breadcrumb && (
+          <span className="ml-3 hidden truncate text-xs text-muted-foreground sm:block">
+            {breadcrumb}
+          </span>
+        )}
       </div>
 
-      {/* Prawa strona — przyciski sterowania */}
-      <div className="flex items-center">
-        {/* Minimalizuj */}
+      {/* Prawa strona — przyciski sterowania oknem */}
+      <div className="flex items-stretch">
         <button
-          onClick={() => win.minimize()}
-          className="flex h-9 w-11 items-center justify-center
-                     text-muted-foreground hover:bg-accent
-                     hover:text-foreground transition-colors"
+          type="button"
+          aria-label={t("window.minimize")}
+          title={t("window.minimize")}
+          onClick={() => win.minimize().catch(() => {})}
+          className={btnClass}
         >
-          <svg width="11" height="1" viewBox="0 0 11 1" fill="currentColor">
-            <rect width="11" height="1" />
-          </svg>
+          <Minus size={15} strokeWidth={1.5} />
         </button>
-
-        {/* Maksymalizuj / Przywróć */}
         <button
-          onClick={async () => {
-            if (await win.isMaximized()) {
-              win.unmaximize();
-            } else {
-              win.maximize();
-            }
-          }}
-          className="flex h-9 w-11 items-center justify-center
-                     text-muted-foreground hover:bg-accent
-                     hover:text-foreground transition-colors"
+          type="button"
+          aria-label={isMaximized ? t("window.restore") : t("window.maximize")}
+          title={isMaximized ? t("window.restore") : t("window.maximize")}
+          onClick={toggleMaximize}
+          className={btnClass}
         >
           {isMaximized ? (
-            <svg
-              width="11"
-              height="11"
-              viewBox="0 0 11 11"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1"
-            >
-              <rect x="3" y="0" width="8" height="8" />
-              <polyline points="0,3 0,11 8,11 8,8" />
-            </svg>
+            <Copy size={13} strokeWidth={1.5} />
           ) : (
-            <svg
-              width="11"
-              height="11"
-              viewBox="0 0 11 11"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1"
-            >
-              <rect x="0.5" y="0.5" width="10" height="10" />
-            </svg>
+            <Square size={13} strokeWidth={1.5} />
           )}
         </button>
-
-        {/* Zamknij */}
         <button
-          onClick={() => win.close()}
-          className="flex h-9 w-11 items-center justify-center
-                     text-muted-foreground hover:bg-destructive
-                     hover:text-white transition-colors rounded-tr-xl"
+          type="button"
+          aria-label={t("window.close")}
+          title={t("window.close")}
+          onClick={() => win.close().catch(() => {})}
+          className={cn(btnClass, "hover:bg-[#e81123] hover:text-white")}
         >
-          <svg
-            width="11"
-            height="11"
-            viewBox="0 0 11 11"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.2"
-          >
-            <line x1="0" y1="0" x2="11" y2="11" />
-            <line x1="11" y1="0" x2="0" y2="11" />
-          </svg>
+          <X size={16} strokeWidth={1.5} />
         </button>
       </div>
     </div>

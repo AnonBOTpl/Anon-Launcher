@@ -40,6 +40,7 @@ pub fn create_instance(app_data_dir: &Path, input: CreateInstanceInput) -> Resul
         jvm_args: input.jvm_args,
         icon: input.icon,
         launch_count: None,
+        last_played_at: None,
         created_at: now.clone(),
         updated_at: now,
     };
@@ -201,6 +202,7 @@ pub fn clone_instance(
         jvm_args: source_manifest.manifest.jvm_args.clone(),
         icon: source_manifest.manifest.icon.clone(),
         launch_count: None, // Cloned instances start with 0 launches
+        last_played_at: None,
         created_at: now.clone(),
         updated_at: now,
     };
@@ -282,6 +284,13 @@ pub fn update_instance(
             .and_then(|v| v.as_u64())
     });
 
+    let existing_last_played_at = existing_raw_manifest.as_ref().and_then(|data| {
+        data.get("lastPlayedAt")
+            .or_else(|| data.get("last_played_at"))
+            .and_then(|v| v.as_str())
+            .map(|s| s.to_string())
+    });
+
     let now = chrono_now();
 
     let final_manifest = InstanceManifest {
@@ -296,6 +305,7 @@ pub fn update_instance(
         jvm_args: new_manifest.jvm_args,
         icon: new_manifest.icon,
         launch_count: existing_launch_count,
+        last_played_at: existing_last_played_at,
         created_at: existing_created_at.unwrap_or_else(|| now.clone()),
         updated_at: now,
     };
@@ -353,6 +363,7 @@ pub fn increment_launch_count(app_data_dir: &Path, instance_name: &str) -> Resul
 
     let new_manifest = InstanceManifest {
         launch_count: Some(manifest.launch_count.unwrap_or(0) + 1),
+        last_played_at: Some(chrono_now()),
         ..manifest
     };
 

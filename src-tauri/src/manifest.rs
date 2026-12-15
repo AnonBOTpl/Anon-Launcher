@@ -66,6 +66,9 @@ pub struct InstanceManifest {
     /// Number of times this instance has been launched
     #[serde(skip_serializing_if = "Option::is_none")]
     pub launch_count: Option<u64>,
+    /// ISO date (YYYY-MM-DD) of the most recent launch
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_played_at: Option<String>,
     /// ISO date of creation
     pub created_at: String,
     /// ISO date of last update

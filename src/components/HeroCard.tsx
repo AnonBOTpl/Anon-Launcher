@@ -11,6 +11,7 @@ import CloneInstanceDialog from "@/components/CloneInstanceDialog";
 import ExportInstanceDialog from "@/components/ExportInstanceDialog";
 import OpenFolderButton from "@/components/OpenFolderButton";
 import InstanceIcon from "@/components/InstanceIcon";
+import { Copy, Download, Pencil, Terminal, Trash2 } from "lucide-react";
 
 interface HeroCardProps {
   instance: InstanceManifest;
@@ -28,15 +29,15 @@ const loaderBadge: Record<string, { label: string; color: string }> = {
   vanilla: {
     label: "Vanilla",
     color:
-      "bg-emerald-500/10 text-emerald-400 border-emerald-500/20",
+      "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800",
   },
   fabric: {
     label: "Fabric",
-    color: "bg-amber-500/10 text-amber-400 border-amber-500/20",
+    color: "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-200 dark:border-amber-800",
   },
   neoforge: {
     label: "NeoForge",
-    color: "bg-sky-500/10 text-sky-400 border-sky-500/20",
+    color: "bg-sky-500/10 text-sky-600 dark:text-sky-400 border-sky-200 dark:border-sky-800",
   },
 };
 
@@ -156,20 +157,7 @@ function HeroCard({ instance, launchStatus, onLaunch, onStop, canLaunch, onUpdat
               title={isRunning ? t("instance.unavailableWhileRunning") : t("instance.edit")}
               disabled={isRunning}
             >
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
-                <path d="m15 5 4 4" />
-              </svg>
+              <Pencil size={16} />
             </button>
 
             {/* Clone */}
@@ -184,20 +172,7 @@ function HeroCard({ instance, launchStatus, onLaunch, onStop, canLaunch, onUpdat
               title={isRunning ? t("instance.unavailableWhileRunning") : t("instance.clone")}
               disabled={isRunning}
             >
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
-                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-              </svg>
+              <Copy size={16} />
             </button>
 
             {/* Export */}
@@ -212,21 +187,7 @@ function HeroCard({ instance, launchStatus, onLaunch, onStop, canLaunch, onUpdat
               title={isRunning ? t("instance.unavailableWhileRunning") : t("instance.export")}
               disabled={isRunning}
             >
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                <polyline points="7 10 12 15 17 10" />
-                <line x1="12" y1="15" x2="12" y2="3" />
-              </svg>
+              <Download size={16} />
             </button>
 
             {/* Open folder */}
@@ -247,21 +208,7 @@ function HeroCard({ instance, launchStatus, onLaunch, onStop, canLaunch, onUpdat
               title={isRunning ? t("instance.unavailableWhileRunning") : t("instance.delete")}
               disabled={isRunning}
             >
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="M3 6h18" />
-                <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
-                <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
-              </svg>
+              <Trash2 size={16} />
             </button>
 
             {/* Console (visible only when game is running) */}
@@ -271,20 +218,7 @@ function HeroCard({ instance, launchStatus, onLaunch, onStop, canLaunch, onUpdat
                 className="flex h-9 w-9 items-center justify-center rounded-xl text-emerald-400/70 hover:text-emerald-400 hover:bg-emerald-500/10 transition-all"
                 title={t("instance.console")}
               >
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  width="16"
-                  height="16"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <polyline points="4 17 10 11 4 5" />
-                  <line x1="12" y1="19" x2="20" y2="19" />
-                </svg>
+                <Terminal size={16} />
               </button>
             )}
           </div>

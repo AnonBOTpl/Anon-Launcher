@@ -28,6 +28,8 @@ export interface InstanceManifest {
   icon?: string;
   /** Number of times this instance has been launched */
   launchCount?: number;
+  /** ISO date (YYYY-MM-DD) of the most recent launch */
+  lastPlayedAt?: string;
   /** ISO date of creation */
   createdAt: string;
   /** ISO date of last update */

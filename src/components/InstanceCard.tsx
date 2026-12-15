@@ -3,11 +3,13 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import type { InstanceManifest, LoaderType } from "@/types/instance";
+import { MoreHorizontal, Pencil, Play, Trash2 } from "lucide-react";
+import type { InstanceManifest } from "@/types/instance";
 import { cn } from "@/lib/utils";
 import DeleteInstanceDialog from "@/components/DeleteInstanceDialog";
 import EditInstanceDialog from "@/components/EditInstanceDialog";
 import InstanceIcon from "@/components/InstanceIcon";
+import { accentCoverGradient, loaderBadgeClasses } from "@/lib/loader-covers";
 
 type LaunchStatus =
   | { type: "idle" }
@@ -18,17 +20,12 @@ interface InstanceCardProps {
   onDeleted?: () => void;
 }
 
-const loaderColors: Record<LoaderType, string> = {
-  vanilla: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800",
-  fabric: "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-200 dark:border-amber-800",
-  neoforge: "bg-sky-500/10 text-sky-600 dark:text-sky-400 border-sky-200 dark:border-sky-800",
-};
-
 function InstanceCard({ instance, onDeleted }: InstanceCardProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [editDialogOpen, setEditDialogOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
 
   // ── Process status ───────────────────────────────────────────────
   const [launchStatus, setLaunchStatus] = useState<LaunchStatus>({ type: "idle" });
@@ -80,152 +77,175 @@ function InstanceCard({ instance, onDeleted }: InstanceCardProps) {
 
   const ramGB = (instance.ram / 1024).toFixed(1);
   const isRunning = launchStatus.type === "running";
+  const cover = accentCoverGradient;
+
+  const lastPlayed = instance.lastPlayedAt
+    ? new Date(instance.lastPlayedAt).toLocaleDateString(i18n.language, {
+        day: "numeric",
+        month: "short",
+      })
+    : null;
+
+  const openInstance = (autolaunch = false) => {
+    const base = `/instance/${encodeURIComponent(instance.name)}`;
+    navigate(autolaunch ? `${base}?autolaunch=1` : base);
+  };
 
   return (
     <>
       <div
-        onClick={() => navigate(`/instance/${encodeURIComponent(instance.name)}`)}
+        onClick={() => openInstance(false)}
         className={cn(
-          "group relative flex cursor-pointer flex-col gap-3 rounded-xl border bg-card p-5 shadow-sm transition-all hover:shadow-md hover:border-foreground/20 active:scale-[0.98]",
-          isRunning
-            ? "animate-running-glow border-primary/40"
-            : ""
+          "group relative flex cursor-pointer flex-col rounded-xl border bg-card shadow-sm transition-all hover:border-foreground/20 hover:shadow-md active:scale-[0.99]",
+          isRunning ? "animate-running-glow border-primary/40" : "border-border",
         )}
       >
-        {/* Running badge */}
-        {isRunning && (
-          <div className="absolute top-2 right-2 flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-2 py-0.5 border border-emerald-500/20 z-10">
-            <span className="relative flex h-2 w-2">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-              <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
-            </span>
-            <span className="text-[10px] font-medium text-emerald-400">{t("instance.running")}</span>
-          </div>
-        )}
-
-        {/* Top row: icon + actions */}
-        <div className="flex items-start justify-between">
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-gradient-to-br from-primary/20 to-primary/10 ring-1 ring-primary/10">
-            <InstanceIcon instance={instance} size={22} />
-          </div>
-
-          <div className="flex items-center gap-1">
-            {/* Edit button */}
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                if (!isRunning) setEditDialogOpen(true);
-              }}
-              className={cn(
-                "flex h-7 w-7 items-center justify-center rounded-md transition-all",
-                isRunning
-                  ? "text-muted-foreground/20 cursor-not-allowed opacity-0 group-hover:opacity-50"
-                  : "text-muted-foreground/40 opacity-0 group-hover:opacity-100 hover:text-foreground hover:bg-accent",
-              )}
-              aria-label={isRunning ? t("instance.unavailableWhileRunning") : `${t("instance.edit")} ${instance.name}`}
-              disabled={isRunning}
-            >
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                width="14"
-                height="14"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
-                <path d="m15 5 4 4" />
-              </svg>
-            </button>
-
-            {/* Delete button */}
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                if (!isRunning) setDeleteDialogOpen(true);
-              }}
-              className={cn(
-                "flex h-7 w-7 items-center justify-center rounded-md transition-all",
-                isRunning
-                  ? "text-muted-foreground/20 cursor-not-allowed opacity-0 group-hover:opacity-50"
-                  : "text-muted-foreground/40 opacity-0 group-hover:opacity-100 hover:text-destructive hover:bg-destructive/10",
-              )}
-              aria-label={isRunning ? t("instance.unavailableWhileRunning") : `${t("instance.delete")} ${instance.name}`}
-              disabled={isRunning}
-            >
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                width="14"
-                height="14"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="M3 6h18" />
-                <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
-                <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
-              </svg>
-            </button>
-
-            {/* Navigate to instance — arrow icon instead of misleading play */}
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                navigate(`/instance/${encodeURIComponent(instance.name)}`);
-              }}
-              className="flex h-9 w-9 items-center justify-center rounded-full bg-primary text-primary-foreground opacity-0 transition-opacity group-hover:opacity-100 hover:bg-primary/90"
-              aria-label={`${t("instance.openFolder")} ${instance.name}`}
-            >
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="M9 18l6-6-6-6" />
-              </svg>
-            </button>
-          </div>
-        </div>
-
-      {/* Instance info */}
-      <div className="flex flex-col gap-1.5">
-        <h3 className="font-semibold leading-tight truncate">{instance.name}</h3>
-
-        <div className="flex items-center gap-2 text-xs text-muted-foreground">
-          <span className="font-mono">MC {instance.mcVersion}</span>
-          <span className="text-muted-foreground/40">·</span>
-          <span className="font-mono">{ramGB} GB</span>
-        </div>
-      </div>
-
-      {/* Badge row */}
-      <div className="flex items-center gap-2">
-        <span
-          className={cn(
-            "inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-medium",
-            loaderColors[instance.loader]
-          )}
+        {/* Cover */}
+        <div
+          className="relative h-[68px] rounded-t-xl"
+          style={{ background: cover }}
         >
-          {instance.loader === "vanilla"
-            ? t("loader.vanilla")
-            : instance.loader === "neoforge"
-              ? t("loader.neoforgeVersion", { version: instance.loaderVersion })
-              : t("loader.fabricVersion", { version: instance.loaderVersion })}
-        </span>
+          <div className="pointer-events-none absolute inset-0 rounded-t-xl bg-gradient-to-b from-white/5 to-black/20" />
+          {isRunning && (
+            <div className="absolute right-2.5 top-2.5 z-10 flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-black/30 px-2 py-0.5 backdrop-blur-sm">
+              <span className="relative flex h-2 w-2">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
+              </span>
+              <span className="text-[10px] font-medium text-emerald-300">
+                {t("instance.running")}
+              </span>
+            </div>
+          )}
+        </div>
+
+        {/* Icon tile overlapping the cover */}
+        <div className="relative z-10 -mt-6 px-4">
+          <div
+            className="flex h-12 w-12 items-center justify-center rounded-[13px] border border-white/10 shadow-md"
+            style={{ background: cover }}
+          >
+            <InstanceIcon instance={instance} size={24} />
+          </div>
+        </div>
+
+        {/* Body */}
+        <div className="flex flex-col gap-1.5 px-4 pb-4 pt-3">
+          <h3 className="truncate font-semibold leading-tight">{instance.name}</h3>
+          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+            <span className="font-mono">MC {instance.mcVersion}</span>
+            <span className="text-muted-foreground/40">·</span>
+            <span className="font-mono">{ramGB} GB</span>
+          </div>
+          <div>
+            <span
+              className={cn(
+                "inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-medium",
+                loaderBadgeClasses[instance.loader],
+              )}
+            >
+              {instance.loader === "vanilla"
+                ? t("loader.vanilla")
+                : instance.loader === "neoforge"
+                  ? t("loader.neoforgeVersion", { version: instance.loaderVersion })
+                  : t("loader.fabricVersion", { version: instance.loaderVersion })}
+            </span>
+          </div>
+
+          {/* Footer: stats + play + more */}
+          <div className="mt-2.5 flex items-center gap-2">
+            <span className="min-w-0 flex-1 truncate text-[11.5px] text-muted-foreground">
+              {instance.launchCount ? `${instance.launchCount}×` : "—"}
+              {lastPlayed && (
+                <>
+                  <span className="mx-1.5 text-muted-foreground/40">·</span>
+                  {lastPlayed}
+                </>
+              )}
+            </span>
+
+            {isRunning ? (
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  openInstance(false);
+                }}
+                className="inline-flex h-8 items-center gap-1.5 rounded-[10px] border border-emerald-500/30 bg-emerald-500/10 px-3 text-[13px] font-semibold text-emerald-500 transition-colors hover:bg-emerald-500/20"
+              >
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                {t("instance.running")}
+              </button>
+            ) : (
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  openInstance(true);
+                }}
+                className="inline-flex h-8 items-center gap-1.5 rounded-[10px] bg-gradient-to-r from-primary to-primary/80 px-3.5 text-[13px] font-semibold text-white shadow-md shadow-primary/20 transition-all hover:brightness-110 active:scale-[0.97]"
+              >
+                <Play size={13} fill="currentColor" strokeWidth={0} />
+                {t("instance.launch")}
+              </button>
+            )}
+
+            <div className="relative">
+              {menuOpen && (
+                <button
+                  aria-hidden
+                  tabIndex={-1}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setMenuOpen(false);
+                  }}
+                  className="fixed inset-0 z-20 cursor-default"
+                />
+              )}
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setMenuOpen((o) => !o);
+                }}
+                aria-label={t("dashboard.moreActions")}
+                title={t("dashboard.moreActions")}
+                className="relative z-30 flex h-8 w-8 items-center justify-center rounded-[10px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+              >
+                <MoreHorizontal size={17} />
+              </button>
+              {menuOpen && (
+                <div
+                  onClick={(e) => e.stopPropagation()}
+                  className="absolute bottom-[calc(100%+6px)] right-0 z-30 min-w-[170px] rounded-xl border border-border bg-popover p-1 shadow-xl"
+                >
+                  <button
+                    disabled={isRunning}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setMenuOpen(false);
+                      if (!isRunning) setEditDialogOpen(true);
+                    }}
+                    className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    <Pencil size={15} className="text-muted-foreground" />
+                    {t("instance.edit")}
+                  </button>
+                  <button
+                    disabled={isRunning}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setMenuOpen(false);
+                      if (!isRunning) setDeleteDialogOpen(true);
+                    }}
+                    className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm text-destructive transition-colors hover:bg-destructive/10 disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    <Trash2 size={15} />
+                    {t("instance.delete")}
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
       </div>
-    </div>
 
       {/* Edit dialog */}
       <EditInstanceDialog

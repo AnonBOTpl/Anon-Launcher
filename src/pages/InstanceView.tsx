@@ -38,9 +38,10 @@ function InstanceView() {
   const [gameDir, setGameDir] = useState("");
   const [downloadProgress, setDownloadProgress] = useState<DownloadProgress | null>(null);
   const [crashBannerDismissed, setCrashBannerDismissed] = useState(false);
-  const [, setSearchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   // Quick Play: server address set by QuickPlay component, consumed by handleLaunch
   const quickPlayServerRef = useRef<{ ip: string; port?: number } | null>(null);
+  const autolaunchAttemptedRef = useRef(false);
 
   // Fetch game directory from backend for path construction
   useEffect(() => {
@@ -335,6 +336,19 @@ function InstanceView() {
       });
   }, [instanceName]);
 
+  // Autostart po kliknięciu przycisku Graj na karcie instancji (?autolaunch=1)
+  useEffect(() => {
+    if (!manifest) return;
+    if (searchParams.get("autolaunch") !== "1") return;
+    if (autolaunchAttemptedRef.current) return;
+    autolaunchAttemptedRef.current = true;
+    setSearchParams({}, { replace: true });
+    if (launchStatus.type !== "running" && !launching) {
+      handleLaunch();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [manifest, searchParams]);
+
   // Refresh after edit — reload to reflect name changes
   const handleUpdated = () => {
     navigate(0);
@@ -363,6 +377,7 @@ function InstanceView() {
       minWidth: 500,
       minHeight: 300,
       center: true,
+      decorations: false,
     });
     webview.once("tauri://error", () => {
       console.error("Failed to create console window");
@@ -449,10 +464,10 @@ function InstanceView() {
   return (
     <div className="min-h-full flex flex-col animate-page-enter">
       {/* Top bar */}
-      <div className="flex items-center justify-between border-b border-border/50 px-8 py-4">
+      <div className="flex items-center justify-between border-b border-border/50 px-8 py-3">
         <button
           onClick={() => navigate("/")}
-          className="inline-flex h-9 items-center gap-2 rounded-xl border bg-card/60 px-4 text-sm font-medium text-muted-foreground hover:bg-accent hover:text-accent-foreground transition-colors backdrop-blur-sm"
+          className="inline-flex h-8 items-center gap-2 rounded-[10px] border bg-card/60 px-3.5 text-[13px] font-medium text-muted-foreground backdrop-blur-sm transition-colors hover:bg-accent hover:text-accent-foreground"
         >
           <svg
             xmlns="http://www.w3.org/2000/svg"
@@ -470,8 +485,9 @@ function InstanceView() {
           {t("instance.back")}
         </button>
 
-        {/* Empty spacer to keep Powrót left-aligned */}
-        <div />
+        <span className="hidden truncate text-xs text-muted-foreground sm:block">
+          {t("sidepanel.dashboard")} / {manifest.name}
+        </span>
       </div>
 
       {/* Content area */}

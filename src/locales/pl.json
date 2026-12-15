@@ -1,4 +1,16 @@
 {
+  "window": {
+    "minimize": "Minimalizuj",
+    "maximize": "Maksymalizuj",
+    "restore": "Przywróć",
+    "close": "Zamknij"
+  },
+  "sidebar": {
+    "collapse": "Zwiń panel",
+    "expand": "Rozwiń panel",
+    "menu": "Menu",
+    "recent": "Ostatnio grane"
+  },
   "dashboard": {
     "title": "Dashboard",
     "subtitle": "Zarządzaj swoimi instancjami Minecraft",
@@ -13,7 +25,17 @@
     "filteredCount": "{{count}}/{{total}} wyników",
     "sortedByLaunches": "Sortowane według częstotliwości uruchamiania",
     "noSearchResults": "Brak instancji pasujących do wyszukiwania",
-    "clearSearch": "Wyczyść wyszukiwanie"
+    "clearSearch": "Wyczyść wyszukiwanie",
+    "import": "Importuj",
+    "continuePlaying": "Kontynuuj grę",
+    "lastPlayed": "Ostatnio grane: {{date}}",
+    "instanceCount": "{{count}} instancji",
+    "allLoaders": "Wszystkie",
+    "sortRecent": "Ostatnio grane",
+    "sortMostLaunched": "Najczęściej grane",
+    "sortName": "Nazwa A–Z",
+    "sortCreated": "Najnowsze instancje",
+    "moreActions": "Więcej akcji"
   },
   "instance": {
     "launch": "Uruchom",

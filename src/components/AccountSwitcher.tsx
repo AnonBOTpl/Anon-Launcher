@@ -9,10 +9,11 @@ import {
   DialogContent,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-function AccountSwitcher() {
+function AccountSwitcher({ collapsed = false }: { collapsed?: boolean }) {
   const { t } = useTranslation();
   const { accounts, activeAccount, switchAccount, loading, removeAccount, refresh } = useAccounts();
   const { startLogin, flowState, session } = useAuth();
@@ -67,28 +68,64 @@ function AccountSwitcher() {
       <button
         onClick={() => setOpen(true)}
         title={activeAccount ? activeAccount.username : t("accounts.title")}
-        className="group relative flex h-9 w-9 items-center justify-center rounded-xl bg-muted text-muted-foreground transition-colors hover:bg-accent cursor-pointer overflow-hidden"
+        className={
+          collapsed
+            ? "group relative flex h-9 w-9 items-center justify-center rounded-xl bg-muted text-muted-foreground transition-colors hover:bg-accent cursor-pointer overflow-hidden"
+            : "group flex w-full items-center gap-2.5 rounded-xl border border-border/60 bg-card px-2 py-1.5 text-left transition-colors hover:border-border hover:bg-accent cursor-pointer"
+        }
       >
-        {activeAccount && !sidebarImgError ? (
-          <img
-            src={`${getAvatarUrl(activeAccount.uuid, 36)}?t=${refreshKey}`}
-            alt=""
-            className="h-full w-full object-cover"
-            onError={() => setSidebarImgError(true)}
-          />
+        {collapsed ? (
+          <>
+            {activeAccount && !sidebarImgError ? (
+              <img
+                src={`${getAvatarUrl(activeAccount.uuid, 36)}?t=${refreshKey}`}
+                alt=""
+                className="h-full w-full object-cover"
+                onError={() => setSidebarImgError(true)}
+              />
+            ) : (
+              <span className="text-xs font-bold">
+                {activeAccount?.username?.charAt(0).toUpperCase() ?? "?"}
+              </span>
+            )}
+            <span
+              className={`absolute -top-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-sidebar-background ${
+                activeAccount ? "bg-emerald-500" : "bg-muted-foreground/30"
+              }`}
+            />
+          </>
         ) : (
-          <span className="text-xs font-bold">
-            {activeAccount?.username?.charAt(0).toUpperCase() ?? "?"}
-          </span>
+          <>
+            <span className="relative shrink-0">
+              {activeAccount && !sidebarImgError ? (
+                <img
+                  src={`${getAvatarUrl(activeAccount.uuid, 64)}?t=${refreshKey}`}
+                  alt=""
+                  className="h-8 w-8 rounded-full object-cover"
+                  onError={() => setSidebarImgError(true)}
+                />
+              ) : (
+                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-muted text-xs font-bold text-muted-foreground">
+                  {activeAccount?.username?.charAt(0).toUpperCase() ?? "?"}
+                </span>
+              )}
+              <span
+                className={`absolute -right-0.5 -bottom-0.5 h-2.5 w-2.5 rounded-full border-2 border-card ${
+                  activeAccount ? "bg-emerald-500" : "bg-muted-foreground/30"
+                }`}
+              />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[13px] font-semibold leading-tight">
+                {activeAccount?.username ?? t("accounts.title")}
+              </span>
+              <span className="block truncate text-[11px] text-muted-foreground">
+                {t("accounts.microsoft")}
+              </span>
+            </span>
+            <ChevronDown size={16} className="shrink-0 text-muted-foreground" />
+          </>
         )}
-        {/* Online status dot */}
-        <span
-          className={`absolute -top-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-sidebar-background ${
-            activeAccount
-              ? "bg-emerald-500"
-              : "bg-muted-foreground/30"
-          }`}
-        />
       </button>
 
       <Dialog open={open} onOpenChange={setOpen}>

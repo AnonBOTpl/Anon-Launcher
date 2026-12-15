@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { Play, RotateCcw, Square } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface LaunchButtonProps {
@@ -48,16 +49,7 @@ export function LaunchButton({
             isHero ? "h-11 px-6 text-sm" : "h-9 px-4 text-xs",
           )}
         >
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            width={isHero ? 18 : 14}
-            height={isHero ? 18 : 14}
-            viewBox="0 0 24 24"
-            fill="currentColor"
-            stroke="none"
-          >
-            <polygon points="5 3 19 12 5 21 5 3" />
-          </svg>
+          <Play size={isHero ? 18 : 14} fill="currentColor" strokeWidth={0} />
           {t("instance.launch")}
         </button>
       );
@@ -86,16 +78,7 @@ export function LaunchButton({
             isHero ? "h-11 px-6 text-sm" : "h-9 px-4 text-xs",
           )}
         >
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            width={isHero ? 18 : 14}
-            height={isHero ? 18 : 14}
-            viewBox="0 0 24 24"
-            fill="currentColor"
-            stroke="none"
-          >
-            <rect x="6" y="6" width="12" height="12" rx="2" />
-          </svg>
+          <Square size={isHero ? 16 : 12} fill="currentColor" strokeWidth={0} />
           {t("instance.stop")}
         </button>
       );
@@ -111,20 +94,7 @@ export function LaunchButton({
               isHero ? "h-11 px-6 text-sm" : "h-9 px-4 text-xs",
             )}
           >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              width={isHero ? 18 : 14}
-              height={isHero ? 18 : 14}
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <polyline points="1 4 1 10 7 10" />
-              <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10" />
-            </svg>
+              <RotateCcw size={14} strokeWidth={2} />
             {t("launch.retry")}
           </button>
           {!isHero && (

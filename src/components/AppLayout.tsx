@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { Outlet } from "react-router-dom";
 import Sidebar from "@/components/Sidebar";
+import { Titlebar } from "@/components/Titlebar";
 import FirstRunWizard from "@/components/FirstRunWizard";
 import { UpdateBanner } from "@/components/UpdateBanner";
 import { useUpdater } from "@/hooks/useUpdater";
@@ -22,16 +23,21 @@ function AppLayout() {
   };
 
   return (
-    <div className="flex min-h-screen bg-background">
-      <Sidebar />
-      <main className="ml-16 flex-1 flex flex-col">
-        {update && (
-          <UpdateBanner update={update} onOpenRelease={openRelease} />
-        )}
-        <div className="flex-1">
-          <Outlet />
-        </div>
-      </main>
+    <div className="flex h-dvh flex-col overflow-hidden border border-border/60 bg-background">
+      {/* Custom titlebar (frameless window) */}
+      <Titlebar />
+
+      <div className="flex min-h-0 flex-1">
+        <Sidebar />
+        <main className="flex min-w-0 flex-1 flex-col overflow-y-auto">
+          {update && (
+            <UpdateBanner update={update} onOpenRelease={openRelease} />
+          )}
+          <div className="flex-1">
+            <Outlet />
+          </div>
+        </main>
+      </div>
 
       {/* First Run Wizard overlay */}
       {showWizard && <FirstRunWizard onComplete={handleWizardComplete} />}

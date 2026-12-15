@@ -1,4 +1,16 @@
 {
+  "window": {
+    "minimize": "Minimize",
+    "maximize": "Maximize",
+    "restore": "Restore",
+    "close": "Close"
+  },
+  "sidebar": {
+    "collapse": "Collapse panel",
+    "expand": "Expand panel",
+    "menu": "Menu",
+    "recent": "Recently played"
+  },
   "dashboard": {
     "title": "Dashboard",
     "subtitle": "Manage your Minecraft instances",
@@ -13,7 +25,17 @@
     "filteredCount": "{{count}}/{{total}} results",
     "sortedByLaunches": "Sorted by launch frequency",
     "noSearchResults": "No instances match your search",
-    "clearSearch": "Clear search"
+    "clearSearch": "Clear search",
+    "import": "Import",
+    "continuePlaying": "Continue playing",
+    "lastPlayed": "Last played: {{date}}",
+    "instanceCount": "{{count}} instances",
+    "allLoaders": "All",
+    "sortRecent": "Recently played",
+    "sortMostLaunched": "Most played",
+    "sortName": "Name A–Z",
+    "sortCreated": "Newest instances",
+    "moreActions": "More actions"
   },
   "instance": {
     "launch": "Launch",

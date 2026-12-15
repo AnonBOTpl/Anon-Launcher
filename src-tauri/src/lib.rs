@@ -1024,26 +1024,32 @@ fn get_app_data_dir(app_handle: &AppHandle, state: &State<'_, AppState>) -> Resu
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    // Stronghold salt path (same location as app_local_data_dir()/stronghold_salt.txt).
+    // NOTE: tauri-plugin-stronghold crashes with an access violation on startup
+    // in debug builds (any registration site), so it is only registered in
+    // release builds. The frontend already handles a missing plugin gracefully
+    // (refresh tokens simply won't persist while developing).
+    #[cfg(not(debug_assertions))]
+    let salt_path = dirs_data_local_dir()
+        .expect("could not resolve app local data path")
+        .join("com.anonlauncher.app")
+        .join("stronghold_salt.txt");
+
+    let builder = tauri::Builder::default()
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_fs::init())
-        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_dialog::init());
+
+    #[cfg(not(debug_assertions))]
+    let builder =
+        builder.plugin(tauri_plugin_stronghold::Builder::with_argon2(&salt_path).build());
+
+    builder
         .setup(|app| {
             // Initialize file logger early — all auth/log diagnostics go to logs/anon_*.log
             if let Ok(data_dir) = app.path().app_local_data_dir() {
                 logger::init(data_dir);
             }
-
-            let salt_path = app
-                .path()
-                .app_local_data_dir()
-                .expect("could not resolve app local data path")
-                .join("stronghold_salt.txt");
-
-            app.handle().plugin(
-                tauri_plugin_stronghold::Builder::with_argon2(&salt_path)
-                    .build(),
-            )?;
             Ok(())
         })
         .manage(AppState {
