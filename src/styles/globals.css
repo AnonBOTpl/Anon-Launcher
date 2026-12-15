@@ -100,7 +100,7 @@
   }
 
   /* ---- Stagger card animation ---- */
-  --animate-stagger-in: stagger-in 0.35s ease-out both;
+  --animate-stagger-in: stagger-in 0.25s ease-out both;
 
   @keyframes stagger-in {
     from {

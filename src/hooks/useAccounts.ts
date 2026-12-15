@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import type { AccountMeta, AccountDisplay } from "@/types/account";
 import * as accountsApi from "@/lib/accounts";
 import { clearAccountSession } from "@/lib/accounts";
@@ -7,14 +7,17 @@ export function useAccounts() {
   const [accounts, setAccounts] = useState<AccountDisplay[]>([]);
   const [activeAccount, setActiveAccount] = useState<AccountMeta | null>(null);
   const [loading, setLoading] = useState(true);
+  const refreshSeqRef = useRef(0);
 
   const refresh = useCallback(async () => {
+    const seq = ++refreshSeqRef.current;
     try {
       setLoading(true);
       const [list, active] = await Promise.all([
         accountsApi.listAccounts(),
         accountsApi.getActiveAccount(),
       ]);
+      if (seq !== refreshSeqRef.current) return;
       setActiveAccount(active);
       setAccounts(
         list.map((a) => ({
@@ -25,9 +28,13 @@ export function useAccounts() {
         })),
       );
     } catch (err) {
-      console.error("Failed to load accounts:", err);
+      if (seq === refreshSeqRef.current) {
+        console.error("Failed to load accounts:", err);
+      }
     } finally {
-      setLoading(false);
+      if (seq === refreshSeqRef.current) {
+        setLoading(false);
+      }
     }
   }, []);
 
@@ -37,6 +44,7 @@ export function useAccounts() {
 
   const switchAccount = useCallback(
     async (uuid: string) => {
+      refreshSeqRef.current++;
       await accountsApi.setActiveAccount(uuid);
       await refresh();
     },

@@ -1,5 +1,26 @@
 # Changelog
 
+## v0.1.9 (2026-12-15)
+
+### 🎨 Nowe — Redesign UI
+
+- **Customowe okno:** Własny pasek tytułu (frameless) z logo, breadcrumbem i przyciskami minimalizuj / maksymalizuj / zamknij; przeciąganie okna za pasek tytułu
+- **Rozwijalny sidebar:** Zwężanie 232px ↔ 64px z zapisem stanu, sekcja „ostatnio grane” i zwinięty przełącznik kont
+- **Karty instancji:** Widoczny przycisk Graj, menu „…” (Edytuj / Usuń), status instancji i okładki w wariancie „powierzchnia karty + poświata w kolorze aktualnego akcentu aplikacji” — poświata automatycznie podąża za presetem akcentu
+- **Dashboard:** Hero „Kontynuuj grę”, rozwijane Importuj (link / ZIP), wyszukiwanie Ctrl/Cmd+K, chipy loaderów i sortowanie po ostatniej grze (nowe pole `lastPlayedAt` w manifestach)
+- **Czcionka systemowa:** Segoe UI zamiast Geist z subpixel-anty-aliasingiem ClearType — ostrzejszy tekst w małych rozmiarach
+- **Okno konsoli:** Własny pasek tytułu — spójny wygląd z oknem głównym
+
+### 🐛 Bug Fixes — Konta, wydajność i release
+
+- **Race przełączania konta:** Startowe przywracanie sesji nie nadpisuje już ręcznej zmiany konta wykonanej zaraz po uruchomieniu aplikacji; sekwencjonowanie odświeżeń listy kont
+- **Cache instancji:** Jedno współdzielone pobranie listy instancji zamiast fetchy per komponent — powrót na Dashboard renderuje karty od razu, bez ponownego ładowania
+- **Odblokowany UI:** `list_instances`, `read_manifest`, `get_instance_size` i `get_recent_screenshots` działają jako zadania w tle (`spawn_blocking`) zamiast blokować wątek główny
+- **Krótsza animacja kart:** Mniejszy stagger wejścia kart instancji
+- **Crash release:** Pin `libsodium-sys-stable` do 1.22.8 — wersja 1.24.0 powodowała `ACCESS_VIOLATION` przy inicjalizacji Strongholda i aplikacji nie dało się uruchomić
+
+---
+
 ## v0.1.8 (2026-08-30)
 
 ### 🐛 Bug Fixes — Logowanie Microsoft

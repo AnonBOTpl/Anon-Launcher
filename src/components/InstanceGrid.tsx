@@ -13,7 +13,7 @@ function InstanceGrid({ instances, onInstanceDeleted }: InstanceGridProps) {
         <div
           key={instance.name}
           className="animate-stagger-in"
-          style={{ "--stagger-delay": index * 80 } as React.CSSProperties}
+          style={{ "--stagger-delay": Math.min(index, 10) * 40 } as React.CSSProperties}
         >
           <InstanceCard
             instance={instance}

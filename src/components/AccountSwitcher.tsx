@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useAccounts } from "@/hooks/useAccounts";
 import { useAuth } from "@/hooks/useAuth";
@@ -18,6 +18,7 @@ function AccountSwitcher({ collapsed = false }: { collapsed?: boolean }) {
   const { accounts, activeAccount, switchAccount, loading, removeAccount, refresh } = useAccounts();
   const { startLogin, flowState, session } = useAuth();
   const [open, setOpen] = useState(false);
+  const userChangedAccountRef = useRef(false);
   const [sidebarImgError, setSidebarImgError] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
 
@@ -27,17 +28,19 @@ function AccountSwitcher({ collapsed = false }: { collapsed?: boolean }) {
   }, [activeAccount?.uuid]);
 
   const handleSwitch = async (uuid: string) => {
+    userChangedAccountRef.current = true;
     await switchAccount(uuid);
-    // Don't close dialog — user can see the profile update
   };
 
   const handleAddAccount = () => {
+    userChangedAccountRef.current = false;
     setOpen(false);
     startLogin();
   };
 
   const handleLogout = async () => {
     if (activeAccount) {
+      userChangedAccountRef.current = true;
       await removeAccount(activeAccount.uuid);
       setOpen(false);
     }
@@ -49,7 +52,7 @@ function AccountSwitcher({ collapsed = false }: { collapsed?: boolean }) {
 
   // Gdy auth flow zakończy się sukcesem — zapisz konto
   useEffect(() => {
-    if (flowState.step === "done" && session) {
+    if (flowState.step === "done" && session && !userChangedAccountRef.current) {
       Promise.allSettled([
         accountsApi.saveAccount(session),
         accountsApi.saveAccountSession(session),

@@ -55,22 +55,30 @@ fn create_instance(
 }
 
 #[tauri::command]
-fn read_manifest(
+async fn read_manifest(
     app_handle: AppHandle,
     state: State<'_, AppState>,
     instance_name: String,
 ) -> Result<manifest::ReadManifestResult, String> {
     let app_data_dir = get_app_data_dir(&app_handle, &state)?;
-    instance_manager::read_manifest(&app_data_dir, &instance_name).map_err(|e| e.to_string())
+    tauri::async_runtime::spawn_blocking(move || {
+        instance_manager::read_manifest(&app_data_dir, &instance_name)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+    .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
-fn list_instances(
+async fn list_instances(
     app_handle: AppHandle,
     state: State<'_, AppState>,
 ) -> Result<Vec<manifest::InstanceManifest>, String> {
     let app_data_dir = get_app_data_dir(&app_handle, &state)?;
-    instance_manager::list_instances(&app_data_dir).map_err(|e| e.to_string())
+    tauri::async_runtime::spawn_blocking(move || instance_manager::list_instances(&app_data_dir))
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -889,13 +897,17 @@ fn restore_snapshot(
 // ─── Game Data Commands ────────────────────────────────────────────
 
 #[tauri::command]
-fn get_recent_screenshots(
+async fn get_recent_screenshots(
     app_handle: AppHandle,
     state: State<'_, AppState>,
     instance_name: String,
 ) -> Result<Vec<game_data::ScreenshotInfo>, String> {
     let app_data_dir = get_app_data_dir(&app_handle, &state)?;
-    game_data::get_recent_screenshots(&app_data_dir, &instance_name)
+    tauri::async_runtime::spawn_blocking(move || {
+        game_data::get_recent_screenshots(&app_data_dir, &instance_name)
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
@@ -908,13 +920,17 @@ fn read_screenshot(
 }
 
 #[tauri::command]
-fn get_instance_size(
+async fn get_instance_size(
     app_handle: AppHandle,
     state: State<'_, AppState>,
     instance_name: String,
 ) -> Result<u64, String> {
     let app_data_dir = get_app_data_dir(&app_handle, &state)?;
-    game_data::get_instance_size(&app_data_dir, &instance_name)
+    tauri::async_runtime::spawn_blocking(move || {
+        game_data::get_instance_size(&app_data_dir, &instance_name)
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 // ─── App Icon Command ──────────────────────────────────────────────
@@ -1029,26 +1045,28 @@ pub fn run() {
     // in debug builds (any registration site), so it is only registered in
     // release builds. The frontend already handles a missing plugin gracefully
     // (refresh tokens simply won't persist while developing).
-    #[cfg(not(debug_assertions))]
-    let salt_path = dirs_data_local_dir()
-        .expect("could not resolve app local data path")
-        .join("com.anonlauncher.app")
-        .join("stronghold_salt.txt");
-
     let builder = tauri::Builder::default()
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_dialog::init());
 
-    #[cfg(not(debug_assertions))]
-    let builder =
-        builder.plugin(tauri_plugin_stronghold::Builder::with_argon2(&salt_path).build());
-
     builder
         .setup(|app| {
-            // Initialize file logger early — all auth/log diagnostics go to logs/anon_*.log
             if let Ok(data_dir) = app.path().app_local_data_dir() {
                 logger::init(data_dir);
+            }
+
+            #[cfg(not(debug_assertions))]
+            {
+                let salt_path = app
+                    .path()
+                    .app_local_data_dir()
+                    .expect("could not resolve app local data path")
+                    .join("stronghold_salt.txt");
+
+                app.handle().plugin(
+                    tauri_plugin_stronghold::Builder::with_argon2(&salt_path).build(),
+                )?;
             }
             Ok(())
         })
